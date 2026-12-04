@@ -15,6 +15,20 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card card-lamp">
+      <div class="card-head">
+        <h2>封证齐套灯 · 退琢禁封（gf_f09_rj）</h2>
+        <div class="row lamp-query">
+          <label>原石号<input id="lamp-stone" value="CL-RUB-04" /></label>
+          <button type="button" id="btn-lamp">联读灯态</button>
+        </div>
+      </div>
+      <div id="seal-lamp-box"><p class="muted">加载齐套灯…</p></div>
+      <div class="row lamp-seal-row">
+        <button type="button" id="btn-try-seal" class="btn-seal-try" data-write-only style="display:none">对最新草稿证书执行「已封存」（验证封证写口同事务联剔）</button>
+        <span id="try-seal-hint" class="muted"></span>
+      </div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在台数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>

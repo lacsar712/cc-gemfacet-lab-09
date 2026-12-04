@@ -177,6 +177,16 @@ class ApiRoot:
             stone_no = segments[1]
             _user()
             return _json(gem_gate.gem_report(stone_no))
+        if len(segments) >= 3 and segments[0] == "stone" and segments[2] == "seal-lamp" and method == "GET":
+            # gf_f09_rj：证书页齐套灯/证书条拒因的唯一聚合读口（cert_svc 聚 clarity/mount/gate）
+            stone_no = segments[1]
+            _user()
+            return _json(cert_svc.seal_lamp_bundle(stone_no))
+        if len(segments) >= 3 and segments[0] == "stone" and segments[2] == "clarity-lamp" and method == "GET":
+            # gf_f09_rj：净度页退琢角自有读口（clarity_svc 灯态契约，不经过 cert_svc）
+            stone_no = segments[1]
+            _user()
+            return _json(clarity_svc.cert_kit_lamp(stone_no))
         if segments and segments[0] in RESOURCES:
             return _resource(segments[0], segments[1:])
         raise cherrypy.HTTPError(404)
@@ -193,14 +203,22 @@ def _resource(name: str, tail: list[str]) -> bytes:
         kw = cherrypy.request.params.get("q") or ""
         return _json({"items": svc.search_keyword(kw), "resource": name})
     if not tail and method == "POST":
-        u = _writer()
+        try:
+            u = _writer()
+        except cherrypy.HTTPError as exc:
+            # 与 ValueError→400 的 {detail} 契约保持一致：观察员写口返回 JSON 403，
+            # 前端 GF.api 可直接把「观察员只读」闪到 flash 条。
+            return _json({"detail": getattr(exc, "_message", "") or "禁止写入"}, 403)
         try:
             item = svc.create_item(_body(), u["username"])
         except ValueError as exc:
             return _json({"detail": str(exc)}, 400)
         return _json({"ok": True, "item": item})
     if len(tail) == 2 and tail[1] == "status" and method == "POST":
-        u = _writer()
+        try:
+            u = _writer()
+        except cherrypy.HTTPError as exc:
+            return _json({"detail": getattr(exc, "_message", "") or "禁止写入"}, 403)
         try:
             item = svc.update_status(int(tail[0]), str(_body().get("status") or ""), u["username"])
         except ValueError as exc:

@@ -103,6 +103,29 @@ CREATE TABLE IF NOT EXISTS cert_seal (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+-- gf_f09_rj Track A：非退琢全链齐套石封证时的鉴证快照（只写快照，不拒刷回写上游工序表）
+CREATE TABLE IF NOT EXISTS attest_snapshot (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    snapshot_no TEXT NOT NULL UNIQUE,
+    stone_no TEXT NOT NULL,
+    cert_no TEXT NOT NULL,
+    track TEXT NOT NULL DEFAULT '对外证书档',
+    clarity_no TEXT,
+    clarity_status TEXT,
+    chain_json TEXT NOT NULL,
+    actor TEXT NOT NULL DEFAULT 'system',
+    created_at TEXT NOT NULL
+);
+-- gf_f09_rj：同石封存单轨占用形态（stone_no 主键是并发抢封的库级最后一道闸）
+CREATE TABLE IF NOT EXISTS seal_occupancy (
+    stone_no TEXT PRIMARY KEY,
+    cert_id INTEGER NOT NULL,
+    cert_no TEXT NOT NULL,
+    track TEXT NOT NULL DEFAULT '对外证书档',
+    state TEXT NOT NULL DEFAULT '已封存',
+    actor TEXT NOT NULL DEFAULT 'system',
+    occupied_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_trail (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     entity TEXT NOT NULL,

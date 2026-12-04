@@ -2,9 +2,88 @@
 """宝石切磨鉴证台 · 镶托出证（宝石切磨主链，非渥堆/轧染/矿样同骨）。"""
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from db import audit, connect, now_iso
+
+
+# ---------------------------------------------------------------------------
+# gf_f09_rj · 镶托旁证与同石封存单轨占用形态（mount_svc 自有证据面）
+#
+# 封证事务必须拿镶托出证档做旁证：mount_issue 最新档须为「已出证」且挂同一原石号、
+# 镶托号与证书引用一致；seal_occupancy 以 stone_no 为主键，是两名联读抢同一退琢石时
+# 「同石封存单轨」的库级最后一道闸。退琢石在联剔阶段即被 cert_svc 拒掉，
+# 根本不会走到 occupancy_acquire，因此退琢石占用形态恒为空。
+# ---------------------------------------------------------------------------
+
+class OccupancyConflict(ValueError):
+    """同石封存单轨占用冲突：同一原石已有一条对外证书轨。"""
+
+
+def _latest_mount_row(stone_no: str, conn: Any | None = None) -> dict[str, Any] | None:
+    sql = "SELECT * FROM mount_issue WHERE stone_no=? ORDER BY id DESC LIMIT 1"
+    if conn is not None:
+        row = conn.execute(sql, (stone_no,)).fetchone()
+        return dict(row) if row else None
+    with connect() as own_conn:
+        row = own_conn.execute(sql, (stone_no,)).fetchone()
+    return dict(row) if row else None
+
+
+def latest_mount(stone_no: str, conn: Any | None = None) -> dict[str, Any] | None:
+    """最新镶托出证档（封证前的镶托旁证）。"""
+    return _latest_mount_row(stone_no, conn)
+
+
+def occupancy_get(stone_no: str, conn: Any | None = None) -> dict[str, Any] | None:
+    sql = "SELECT * FROM seal_occupancy WHERE stone_no=?"
+    if conn is not None:
+        row = conn.execute(sql, (stone_no,)).fetchone()
+        return dict(row) if row else None
+    with connect() as own_conn:
+        row = own_conn.execute(sql, (stone_no,)).fetchone()
+    return dict(row) if row else None
+
+
+def occupancy_acquire(conn: Any, *, stone_no: str, cert_id: int, cert_no: str,
+                      actor: str, track: str = "对外证书档", state: str = "已封存") -> dict[str, Any]:
+    """在封证事务的同一连接上占单轨；主键冲突转 OccupancyConflict（不吞错）。"""
+    try:
+        conn.execute(
+            "INSERT INTO seal_occupancy(stone_no,cert_id,cert_no,track,state,actor,occupied_at)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (stone_no, int(cert_id), cert_no, track, state, actor or "system", now_iso()),
+        )
+    except sqlite3.IntegrityError as exc:
+        existing = occupancy_get(stone_no, conn=conn)
+        who = (existing or {}).get("cert_no") or "另一证书"
+        raise OccupancyConflict(f"同石封存单轨已被 {who} 占用：{stone_no}") from exc
+    row = conn.execute("SELECT * FROM seal_occupancy WHERE stone_no=?", (stone_no,)).fetchone()
+    return dict(row) if row else {}
+
+
+def seal_evidence(stone_no: str, conn: Any | None = None) -> dict[str, Any]:
+    """封证策略旁证包：镶托档 + 出证态 + 与证书引用的挂接 + 当前单轨占用形态。"""
+    mount = _latest_mount_row(stone_no, conn)
+    occ = occupancy_get(stone_no, conn)
+    return {
+        "stone_no": stone_no,
+        "mount": dict(mount) if mount else None,
+        "mount_no": mount.get("mount_no") if mount else None,
+        "mount_status": mount.get("status") if mount else None,
+        "issued": bool(mount and mount.get("status") == "已出证"),
+        "occupancy": dict(occ) if occ else None,
+        "track": occ.get("track") if occ else None,
+        "occupied": bool(occ),
+    }
+
+
+def list_occupancy(limit: int = 200) -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM seal_occupancy ORDER BY occupied_at DESC LIMIT ?",
+                            (limit,)).fetchall()
+    return [dict(r) for r in rows]
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:

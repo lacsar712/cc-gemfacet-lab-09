@@ -145,3 +145,76 @@ table.data th, table.data td {
   .gem-shell { grid-template-columns: 1fr; }
   .gem-aside { position: relative; height: auto; grid-template-columns: 56px 1fr; }
 }
+
+/* ===== gf_f09_rj · 封证齐套灯 / 证书条拒因 / 净度退琢角 ===== */
+.lamp-query { margin: 0; align-items: flex-end; }
+.lamp-query label { min-width: 210px; }
+.lamp-seal-row { margin: 0.65rem 0 0; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+.btn-seal-try {
+  background: linear-gradient(180deg, #b04a6e, #7b2cbf);
+  border: 1px solid rgba(224,112,144,0.55);
+}
+.btn-seal-try:disabled { opacity: 0.55; cursor: not-allowed; }
+.gf-lamp {
+  display: inline-flex; align-items: center; gap: 0.42rem;
+  padding: 0.28rem 0.72rem; border-radius: 999px;
+  font-weight: 700; font-size: 0.86rem; border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.gf-lamp-dot {
+  width: 0.72rem; height: 0.72rem; border-radius: 50%;
+  background: currentColor; box-shadow: 0 0 8px currentColor;
+}
+.gf-lamp-bad { color: var(--bad); border-color: var(--bad); background: rgba(224,112,144,0.12); }
+.gf-lamp-ok { color: var(--ok); border-color: var(--ok); background: rgba(95,208,165,0.12); }
+.gf-lamp-warn { color: var(--warn); border-color: var(--warn); background: rgba(224,179,77,0.12); }
+.gf-lamp-muted { color: var(--muted); border-color: var(--line); background: rgba(168,155,196,0.08); }
+.gf-lamp-card {
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 0.8rem 0.9rem; background: #160d26;
+  display: flex; flex-direction: column; gap: 0.6rem;
+}
+.gf-lamp-card.tone-bad { border-color: rgba(224,112,144,0.75); box-shadow: 0 0 0 1px rgba(224,112,144,0.22), 0 8px 24px rgba(0,0,0,0.22); }
+.gf-lamp-card.tone-ok { border-color: rgba(95,208,165,0.7); }
+.gf-lamp-card.tone-warn { border-color: rgba(224,179,77,0.7); }
+.gf-lamp-top { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+.gf-lamp-stone { font-size: 1.05rem; font-weight: 700; color: var(--ink); letter-spacing: 0.02em; }
+.gf-corner-tag {
+  margin-left: auto; font-size: 0.8rem; font-weight: 700;
+  padding: 0.2rem 0.62rem; border-radius: 6px; border: 1px solid currentColor;
+}
+.gf-corner-bad { color: var(--bad); background: rgba(224,112,144,0.14); }
+.gf-corner-ok { color: var(--ok); background: rgba(95,208,165,0.12); }
+.gf-corner-warn { color: var(--warn); background: rgba(224,179,77,0.12); }
+.gf-corner-muted { color: var(--muted); }
+.cert-seal-bar {
+  border-radius: 8px; padding: 0.6rem 0.8rem;
+  font-size: 0.92rem; font-weight: 600; line-height: 1.55;
+  border: 1px solid var(--line); background: #120a1e;
+}
+.cert-seal-bar.bar-bad { color: #ffd0e0; border-color: var(--bad); background: rgba(58,26,42,0.85); }
+.cert-seal-bar.bar-ok { color: #c9f5e4; border-color: var(--ok); background: rgba(20,48,38,0.8); }
+.cert-seal-bar.bar-warn { color: #f5e3b8; border-color: var(--warn); background: rgba(54,42,18,0.8); }
+.gf-evidence-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.55rem;
+}
+.gf-ev-cell {
+  display: flex; flex-direction: column; gap: 0.18rem;
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 0.5rem 0.65rem; background: #120a1e; font-size: 0.85rem;
+}
+.gf-ev-cell > span { color: var(--muted); font-size: 0.76rem; }
+.gf-ev-cell strong { font-weight: 600; word-break: break-all; }
+.gf-occ-empty { color: var(--warn); font-weight: 600; }
+.gf-block-wrap { display: flex; flex-direction: column; gap: 0.25rem; }
+.gf-block-title { color: var(--muted); font-size: 0.78rem; }
+.gf-blockers { margin: 0; padding-left: 1.2rem; font-size: 0.85rem; color: #ffd0e0; }
+.gf-blockers li { margin: 0.12rem 0; }
+.gf-track-policy { font-size: 0.76rem; margin: 0; line-height: 1.55; }
+.gf-lamp-error { color: var(--bad); }
+.gf-link { color: var(--cyan); text-decoration: none; font-weight: 600; }
+.gf-link:hover { text-decoration: underline; }
+@media (max-width: 800px) {
+  .gf-corner-tag { margin-left: 0; }
+  .lamp-query label { min-width: 0; width: 100%; }
+}

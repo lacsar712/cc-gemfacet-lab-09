@@ -70,6 +70,7 @@ window.GF = {
     try {
       const s = await this.api("GET", "/api/session");
       if (!s.ok) { location.href = "/login"; return null; }
+      this.session = s;
       if (banner) banner.textContent = `${s.user.label}（${s.user.username}）· ${s.can_write ? "可写" : "只读"}`;
       if (!s.can_write) {
         document.querySelectorAll("[data-write-only]").forEach((el) => {
@@ -112,6 +113,46 @@ window.GF = {
     } catch (ex) {
       host.innerHTML = `<p class='muted'>${this.esc(ex.message || ex)}</p>`;
     }
+  },
+  // gf_f09_rj：原石灯态共享件——证书页「封证齐套灯/证书条拒因」与净度页「退琢角」
+  // 都走同一套灯色语义；数据分别来自 cert_svc.seal_lamp_bundle 与 clarity_svc.cert_kit_lamp。
+  toneOf(tone) {
+    return ["bad", "ok", "warn", "muted"].includes(tone) ? tone : "muted";
+  },
+  lampPill(tone, label) {
+    const t = this.toneOf(tone);
+    return `<span class="gf-lamp gf-lamp-${t}"><span class="gf-lamp-dot"></span>${this.esc(label || "")}</span>`;
+  },
+  mountStoneWidget(cfg) {
+    // cfg: { inputId, btnId, hostId, defaultStone, url(stone), render(data, stone), afterRender?(data, stone, ctrl) }
+    const ctrl = { data: null, stone: null };
+    const run = async () => {
+      const input = document.getElementById(cfg.inputId);
+      const stone = String(input?.value || cfg.defaultStone || "").trim();
+      const host = document.getElementById(cfg.hostId);
+      ctrl.stone = stone;
+      if (!stone) {
+        if (host) host.innerHTML = "<p class='muted'>请填写原石号</p>";
+        return;
+      }
+      if (host) host.innerHTML = `<p class="muted">联读 ${this.esc(stone)} …</p>`;
+      try {
+        const data = await this.api("GET", cfg.url(stone));
+        ctrl.data = data;
+        if (host) host.innerHTML = cfg.render(data, stone);
+        cfg.afterRender?.(data, stone, ctrl);
+      } catch (ex) {
+        ctrl.data = null;
+        if (host) host.innerHTML = `<p class="gf-lamp-error">联读失败：${this.esc(ex.message || ex)}</p>`;
+        cfg.onError?.(ex, stone);
+      }
+    };
+    document.getElementById(cfg.btnId)?.addEventListener("click", run);
+    document.getElementById(cfg.inputId)?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") run();
+    });
+    run();
+    return { reload: run, get data() { return ctrl.data; } };
   },
   bindPage(cfg) {
     const run = async () => {

@@ -6,6 +6,153 @@ from typing import Any
 
 from db import audit, connect, now_iso
 
+# ---------------------------------------------------------------------------
+# gf_f09_rj · 净度退琢角 / 证书齐套灯净度格（clarity_svc 自有灯态，供证书封证口联读）
+#
+# 语义铁律：CL-RUB-04 这类「净度裁成退琢」的档，即使 grade 分数非空、记录存在，
+# 也绝不能被证书齐套灯涂成可封绿灯。退琢判定以最新 clarity_grade 的
+# status=='退琢' 或 rank=='退琢档' 为准；封证口在同一事务内调用本模块谓词联剔。
+# ---------------------------------------------------------------------------
+
+REJECT_STATUS = "退琢"
+REJECT_RANK = "退琢档"
+PASS_RANKS = ("FL", "VVS", "VS", "SI")
+
+
+def _latest_row(stone_no: str, conn: Any | None = None) -> dict[str, Any] | None:
+    sql = "SELECT * FROM clarity_grade WHERE stone_no=? ORDER BY id DESC LIMIT 1"
+    if conn is not None:
+        row = conn.execute(sql, (stone_no,)).fetchone()
+        return dict(row) if row else None
+    with connect() as own_conn:
+        row = own_conn.execute(sql, (stone_no,)).fetchone()
+    return dict(row) if row else None
+
+
+def latest_clarity(stone_no: str, conn: Any | None = None) -> dict[str, Any] | None:
+    """最新一条净度鉴级档（净度页与证书联读共用的退琢裁断档）。"""
+    return _latest_row(stone_no, conn)
+
+
+def is_reject_cut(stone_no: str, conn: Any | None = None) -> bool:
+    """该石最新净度档是否已裁为退琢（退琢态 / 退琢档任一命中即禁封）。"""
+    row = _latest_row(stone_no, conn)
+    return bool(row and (
+        row.get("status") == REJECT_STATUS or row.get("rank") == REJECT_RANK
+    ))
+
+
+def reject_reason(stone_no: str, conn: Any | None = None) -> str | None:
+    row = _latest_row(stone_no, conn)
+    if row and (row.get("status") == REJECT_STATUS or row.get("rank") == REJECT_RANK):
+        return f"净度裁断为退琢（{row.get('clarity_no')}），退琢判定禁封证书"
+    return None
+
+
+def reject_corner(stone_no: str, conn: Any | None = None) -> dict[str, Any]:
+    """净度页「退琢角」灯态：证书条拒因与净度页角标必须读同一份裁断档。"""
+    row = _latest_row(stone_no, conn)
+    reject = bool(row and (
+        row.get("status") == REJECT_STATUS or row.get("rank") == REJECT_RANK
+    ))
+    if reject:
+        return {
+            "stone_no": stone_no,
+            "clarity_no": (row or {}).get("clarity_no"),
+            "status": (row or {}).get("status"),
+            "rank": (row or {}).get("rank"),
+            "corner": "退琢角",
+            "reject": True,
+            "lamp": "red",
+            "seal_forbidden": True,
+            "reason": reject_reason(stone_no, conn) or "净度判为退琢，禁封证书",
+        }
+    passed = bool(row and row.get("status") == "净度已过" and row.get("rank") in PASS_RANKS)
+    return {
+        "stone_no": stone_no,
+        "clarity_no": (row or {}).get("clarity_no"),
+        "status": (row or {}).get("status"),
+        "rank": (row or {}).get("rank"),
+        "corner": "过审角" if passed else "待定角",
+        "reject": False,
+        "lamp": "green" if passed else ("warn" if row else "muted"),
+        "seal_forbidden": False,
+        "reason": None,
+    }
+
+
+def cert_kit_lamp(stone_no: str, conn: Any | None = None) -> dict[str, Any]:
+    """证书封存页「齐套灯」的净度格判灯契约。
+
+    旧实现没有这一格，任何「记录存在即齐套」的拼法都会把退琢涂成可封（假绿）。
+    本格只对「净度已过且档级在 FL/VVS/VS/SI」亮绿；退琢一律红且 sealable=False。
+    """
+    row = _latest_row(stone_no, conn)
+    corner = reject_corner(stone_no, conn)
+    if corner["reject"]:
+        return {
+            "stage": "clarity",
+            "stone_no": stone_no,
+            "exists": True,
+            "clarity_no": corner["clarity_no"],
+            "status": corner["status"],
+            "rank": corner["rank"],
+            "corner": "退琢角",
+            "reject": True,
+            "lit": False,
+            "tone": "bad",
+            "label": "退琢·禁封",
+            "sealable": False,
+            "reason": corner["reason"],
+        }
+    if row and row.get("status") == "净度已过" and row.get("rank") in PASS_RANKS:
+        return {
+            "stage": "clarity",
+            "stone_no": stone_no,
+            "exists": True,
+            "clarity_no": row.get("clarity_no"),
+            "status": row.get("status"),
+            "rank": row.get("rank"),
+            "corner": "过审角",
+            "reject": False,
+            "lit": True,
+            "tone": "ok",
+            "label": "净度已过",
+            "sealable": True,
+            "reason": None,
+        }
+    if row:
+        return {
+            "stage": "clarity",
+            "stone_no": stone_no,
+            "exists": True,
+            "clarity_no": row.get("clarity_no"),
+            "status": row.get("status"),
+            "rank": row.get("rank"),
+            "corner": "待定角",
+            "reject": False,
+            "lit": False,
+            "tone": "warn",
+            "label": f"净度{row.get('status') or '未过'}",
+            "sealable": False,
+            "reason": "净度尚未判为已过，齐套灯净度格不亮绿",
+        }
+    return {
+        "stage": "clarity",
+        "stone_no": stone_no,
+        "exists": False,
+        "clarity_no": None,
+        "status": None,
+        "rank": None,
+        "corner": "缺角",
+        "reject": False,
+        "lit": False,
+        "tone": "muted",
+        "label": "缺净度鉴级",
+        "sealable": False,
+        "reason": "尚无净度鉴级记录",
+    }
+
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:

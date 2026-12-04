@@ -4,34 +4,38 @@ from __future__ import annotations
 from typing import Any
 from db import connect
 
-def _one(sql: str, args: tuple[Any, ...]) -> dict[str, Any] | None:
-    with connect() as conn:
+def _one(sql: str, args: tuple[Any, ...], conn: Any | None = None) -> dict[str, Any] | None:
+    # gf_f09_rj：封证事务可传入同一连接，使跨表联剔落在同一个 SQLite 事务里
+    if conn is not None:
         r = conn.execute(sql, args).fetchone()
+        return dict(r) if r else None
+    with connect() as own_conn:
+        r = own_conn.execute(sql, args).fetchone()
     return dict(r) if r else None
 
-def latest_stone(stone_no: str):
-    return _one("SELECT * FROM stone_intake WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_stone(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM stone_intake WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_plan(stone_no: str):
-    return _one("SELECT * FROM cut_plan WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_plan(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM cut_plan WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_rough(stone_no: str):
-    return _one("SELECT * FROM rough_grind WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_rough(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM rough_grind WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_facet(stone_no: str):
-    return _one("SELECT * FROM facet_cut WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_facet(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM facet_cut WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_clarity(stone_no: str):
-    return _one("SELECT * FROM clarity_grade WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_clarity(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM clarity_grade WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_carat(stone_no: str):
-    return _one("SELECT * FROM carat_weigh WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_carat(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM carat_weigh WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_mount(stone_no: str):
-    return _one("SELECT * FROM mount_issue WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_mount(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM mount_issue WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
-def latest_cert(stone_no: str):
-    return _one("SELECT * FROM cert_seal WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,))
+def latest_cert(stone_no: str, conn: Any | None = None):
+    return _one("SELECT * FROM cert_seal WHERE stone_no=? ORDER BY id DESC LIMIT 1", (stone_no,), conn)
 
 def stone_ready(stone_no: str) -> bool:
     s = latest_stone(stone_no)
@@ -61,19 +65,19 @@ def mount_issued(stone_no: str) -> bool:
     m = latest_mount(stone_no)
     return bool(m and m.get("status") == "已出证")
 
-def explain_blockers(stone_no: str) -> list[str]:
+def explain_blockers(stone_no: str, conn: Any | None = None) -> list[str]:
     reasons: list[str] = []
-    s = latest_stone(stone_no)
+    s = latest_stone(stone_no, conn)
     if not s:
         return ["原石号不存在"]
     if s.get("status") != "已点收":
         reasons.append("原石仍待点收")
-    p = latest_plan(stone_no)
+    p = latest_plan(stone_no, conn)
     if not p:
         reasons.append("尚无切向规划")
     elif p.get("status") != "正式切向":
         reasons.append("切向仍为试切")
-    r = latest_rough(stone_no)
+    r = latest_rough(stone_no, conn)
     if not r:
         reasons.append("尚无粗磨记录")
     elif r.get("status") == "待开磨":
@@ -82,14 +86,14 @@ def explain_blockers(stone_no: str) -> list[str]:
         reasons.append("粗磨仍在进行")
     elif r.get("status") != "粗磨完工":
         reasons.append(f"粗磨状态异常：{r.get('status')}")
-    f = latest_facet(stone_no)
+    f = latest_facet(stone_no, conn)
     if not f:
         reasons.append("尚无精琢记录")
     elif f.get("status") == "精琢中":
         reasons.append("精琢仍未齐")
     elif f.get("status") != "精琢齐":
         reasons.append("精琢未齐")
-    c = latest_clarity(stone_no)
+    c = latest_clarity(stone_no, conn)
     if not c:
         reasons.append("尚无净度鉴级")
     elif c.get("status") == "待鉴":
@@ -98,12 +102,12 @@ def explain_blockers(stone_no: str) -> list[str]:
         reasons.append("净度判为退琢")
     elif c.get("status") != "净度已过":
         reasons.append("净度未过")
-    w = latest_carat(stone_no)
+    w = latest_carat(stone_no, conn)
     if not w:
         reasons.append("尚无克拉复称")
     elif w.get("status") != "已复称":
         reasons.append("克拉未复称")
-    m = latest_mount(stone_no)
+    m = latest_mount(stone_no, conn)
     if not m:
         reasons.append("尚无镶托出证")
     elif m.get("status") != "已出证":
